@@ -10,6 +10,10 @@ export const auth = betterAuth({
         enabled: true,
         autoSignIn: false,
     },
+    trustedOrigins: [
+        "http://localhost:3000",
+        "https://*.vercel.app",
+    ],
     socialProviders: {
         ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
             ? {
