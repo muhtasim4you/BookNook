@@ -12,7 +12,7 @@ export const auth = betterAuth({
     },
     trustedOrigins: [
         "http://localhost:3000",
-        "https://*.vercel.app",
+        "https://book-nook-hazel.vercel.app",
     ],
     socialProviders: {
         ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
