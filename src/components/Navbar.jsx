@@ -1,100 +1,89 @@
 "use client";
+
 import { useState } from "react";
-import { Button } from "@heroui/react";
-import { useSession, signOut } from "@/lib/auth-client";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { signOut, useSession } from "@/lib/auth-client";
+import { useToast } from "@/components/ToastProvider";
+
+const links = [
+  { href: "/books", label: "Browse books" },
+  { href: "/#how-it-works", label: "How it works" },
+];
 
 export default function Navbar() {
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const { data } = useSession();
-    console.log(data?.user);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { data } = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  const notify = useToast();
 
+  async function handleSignOut() {
+    try {
+      await signOut();
+      setIsMenuOpen(false);
+      router.push("/");
+      notify("You have signed out.");
+    } catch (error) {
+      notify(error.message || "Could not sign out. Please try again.", "error");
+    }
+  }
 
+  function closeMenu() {
+    setIsMenuOpen(false);
+  }
 
-
-
-
-    const navLinks = (
-        <>
-            <li>
-                <Link href="#">Features</Link>
-            </li>
-            <li>
-                <Link href="#" className="font-medium text-accent" aria-current="page">
-                    Dashboard
-                </Link>
-            </li>
-            <li>
-                <Link href="#">Pricing</Link>
-            </li>
-        </>
-    );
-
-    const authLinks = (
-        <>
-            <Link href="/sign-in">Login</Link>
-            <Link href="/sign-up">
-                <Button>Sign Up</Button>
-            </Link>
-        </>
-    )
-
-    return (
-        <nav className="sticky top-0 z-40 w-full border-b border-separator bg-background/70 backdrop-blur-lg">
-            <header className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-                <div className="flex items-center gap-4">
-                    <button
-                        className="md:hidden"
-                        onClick={() => setIsMenuOpen(!isMenuOpen)}
-                        aria-label="Toggle menu"
-                        aria-expanded={isMenuOpen}
-                    >
-                        <span className="sr-only">Menu</span>
-                        <svg
-                            className="h-6 w-6"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            {isMenuOpen ? (
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M6 18L18 6M6 6l12 12"
-                                />
-                            ) : (
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M4 6h16M4 12h16M4 18h16"
-                                />
-                            )}
-                        </svg>
-                    </button>
-                    <div className="flex items-center gap-3">
-                        <p className="font-bold">BookNook</p>
-                    </div>
-                </div>
-                <ul className="hidden items-center gap-4 md:flex">
-                    {navLinks}
-                </ul>
-                <div className="hidden items-center gap-4 md:flex">
-                    {data?.user ? <Button onClick={async () => await signOut()}>Log Out</Button> : authLinks}
-
-                </div>
-            </header>
-            {isMenuOpen && (
-                <div className="border-t border-separator md:hidden">
-                    <ul className="flex flex-col gap-2 p-4">
-                        {navLinks}
-                        <li className="mt-4 flex flex-col gap-2 border-t border-separator pt-4">
-                            {authLinks}
-                        </li>
-                    </ul>
-                </div>
+  return (
+    <nav className="site-nav">
+      <div className="nav-inner">
+        <Link className="brand" href="/" onClick={closeMenu}>
+          <span className="brand-mark" aria-hidden="true">B</span>
+          <span>BookNook</span>
+        </Link>
+        <button
+          className="menu-toggle"
+          type="button"
+          onClick={() => setIsMenuOpen((open) => !open)}
+          aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isMenuOpen}
+        >
+          <span />
+          <span />
+        </button>
+        <div className={`nav-content${isMenuOpen ? " nav-content-open" : ""}`}>
+          <div className="nav-links">
+            {links.map((link) => (
+              <Link
+                href={link.href}
+                key={link.href}
+                onClick={closeMenu}
+                className={pathname === link.href ? "nav-link nav-link-active" : "nav-link"}
+              >
+                {link.label}
+              </Link>
+            ))}
+            {data?.user && (
+              <>
+                <Link href="/my-books" className="nav-link" onClick={closeMenu}>My collection</Link>
+                <Link href="/my-borrows" className="nav-link" onClick={closeMenu}>My borrows</Link>
+              </>
             )}
-        </nav>
-    );
+          </div>
+          <div className="nav-actions">
+            {data?.user ? (
+              <>
+                <span className="nav-greeting">Hello, {data.user.name?.split(" ")[0] || "reader"}</span>
+                <button className="button button-outline button-small" type="button" onClick={handleSignOut}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <Link className="nav-login" href="/sign-in" onClick={closeMenu}>Log in</Link>
+                <Link className="button button-primary button-small" href="/sign-up" onClick={closeMenu}>Join the nook</Link>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
 }
