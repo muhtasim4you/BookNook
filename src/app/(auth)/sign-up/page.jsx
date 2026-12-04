@@ -1,108 +1,106 @@
 "use client";
 
-import { Check } from "@gravity-ui/icons";
-import { Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
-import { signUp, signIn } from "@/lib/auth-client";
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signIn, signUp } from "@/lib/auth-client";
 
-export default function signUpPage() {
+function passwordError(password) {
+  if (password.length < 6) return "Use at least 6 characters.";
+  if (!/[A-Z]/.test(password)) return "Add at least one uppercase letter.";
+  if (!/[a-z]/.test(password)) return "Add at least one lowercase letter.";
+  return "";
+}
+
+export default function SignUpPage() {
   const router = useRouter();
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const data = Object.fromEntries(formData.entries());
-    //console.log("data from the form",data);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-    const { data: resData, error } = await signUp.email({
-      email: data.email,
-      password: data.password,
-      name: data.name,
-    });
-    console.log(resData, error)
-    if (resData?.user?.name) {
-      alert("Sign up successful! Redirecting to sign-in page...");
-      router.push("/sign-in");
+  async function onSubmit(event) {
+    event.preventDefault();
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const password = formData.get("password");
+    const validationError = passwordError(password);
+    if (validationError) {
+      setError(validationError);
+      return;
     }
-  };
 
-  const handleGoogleSignIn = async () => {
-    const data = await signIn.social({
-      provider: "google",
-    });
-  };
+    setBusy(true);
+    try {
+      const { error: signUpError } = await signUp.email({
+        name: formData.get("name").trim(),
+        email: formData.get("email"),
+        image: formData.get("image").trim() || undefined,
+        password,
+      });
+      if (signUpError) throw new Error(signUpError.message || "We couldn’t create your account.");
+      router.push("/sign-in?registered=1");
+    } catch (submitError) {
+      setError(submitError.message || "We couldn’t create your account. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setError("");
+    setBusy(true);
+    try {
+      const result = await signIn.social({ provider: "google", callbackURL: "/" });
+      if (result?.error) throw new Error(result.error.message || "Google sign in could not be started.");
+    } catch (signInError) {
+      setError(signInError.message || "Google sign in could not be started.");
+      setBusy(false);
+    }
+  }
+
   return (
-    <div>
-      <Form className="flex w-96 flex-col gap-4" onSubmit={onSubmit}>
-        <TextField
-          isRequired
-          name="name"
-          type="text"
-        >
-          <Label>Name</Label>
-          <Input placeholder="Enter your name" />
-          <FieldError />
-        </TextField>
-
-        <TextField
-          isRequired
-          name="email"
-          type="email"
-          validate={(value) => {
-            if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(value)) {
-              return "Please enter a valid email address";
-            }
-
-            return null;
-          }}
-        >
-          <Label>Email</Label>
-          <Input placeholder="john@example.com" />
-          <FieldError />
-        </TextField>
-
-        <TextField
-          isRequired
-          minLength={8}
-          name="password"
-          type="password"
-          validate={(value) => {
-            if (value.length < 8) {
-              return "Password must be at least 8 characters";
-            }
-            if (!/[A-Z]/.test(value)) {
-              return "Password must contain at least one uppercase letter";
-            }
-            if (!/[0-9]/.test(value)) {
-              return "Password must contain at least one number";
-            }
-
-            return null;
-          }}
-        >
-          <Label>Password</Label>
-          <Input placeholder="Enter your password" />
-          <Description>Must be at least 8 characters with 1 uppercase and 1 number</Description>
-          <FieldError />
-        </TextField>
-
-        <div className="flex gap-2">
-          <Button type="submit">
-            <Check />
-            Submit
-          </Button>
-          <Button type="reset" variant="secondary">
-            Reset
-          </Button>
+    <section className="auth-page auth-page-register">
+      <div className="auth-art auth-art-register">
+        <div className="auth-art-copy">
+          <p className="eyebrow">A shelf with your name on it</p>
+          <p className="auth-art-quote">A whole world is waiting between the covers.</p>
+          <span>Make yourself at home.</span>
         </div>
-      </Form>
-      <p className="my-4 text-center text-sm text-blue-800">
-        Or sign up with
-      </p>
-      <div>
-        <Button onClick={handleGoogleSignIn}>
-          Sign in with Google
-        </Button>
       </div>
-    </div>
+      <div className="auth-panel">
+        <div className="auth-card">
+          <p className="eyebrow">Join the reading circle</p>
+          <h1>Make a little room.</h1>
+          <p className="auth-subtitle">Create your account and start sharing stories.</p>
+          {error && <p className="form-alert" role="alert">{error}</p>}
+          <form className="auth-form" onSubmit={onSubmit}>
+            <label className="form-field">
+              <span>Your name</span>
+              <input name="name" autoComplete="name" placeholder="How should we call you?" required maxLength={80} />
+            </label>
+            <label className="form-field">
+              <span>Email address</span>
+              <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+            </label>
+            <label className="form-field">
+              <span>Photo URL <small>optional</small></span>
+              <input name="image" type="url" placeholder="https://…" />
+            </label>
+            <label className="form-field">
+              <span>Password</span>
+              <input name="password" type="password" autoComplete="new-password" placeholder="At least 6 characters" required minLength={6} />
+              <small className="form-hint">At least 6 characters, with an uppercase and a lowercase letter.</small>
+            </label>
+            <button className="button button-primary auth-submit" type="submit" disabled={busy}>
+              {busy ? "Creating your account…" : "Create my account"} <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <div className="auth-divider"><span>or sign up with</span></div>
+          <button className="button button-google" type="button" onClick={handleGoogleSignIn} disabled={busy}>
+            <span className="google-g" aria-hidden="true">G</span> Continue with Google
+          </button>
+          <p className="auth-switch">Already have an account? <Link href="/sign-in">Log in</Link></p>
+        </div>
+      </div>
+    </section>
   );
 }

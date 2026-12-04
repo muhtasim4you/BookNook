@@ -1,95 +1,89 @@
 "use client";
 
-import { Check } from "@gravity-ui/icons";
-import { Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth-client";
 
-export default function signInPage() {
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const data = Object.fromEntries(formData.entries());
-    //console.log("data from the form",data);
+function getCallbackURL() {
+  const requested = new URLSearchParams(window.location.search).get("callbackURL");
+  return requested?.startsWith("/") && !requested.startsWith("//") ? requested : "/";
+}
 
-    const { data: resData, error } = await signIn.email({
-      email: data.email,
-      password: data.password,
-      callbackURL: "/",
-    });
-    console.log(resData, error);
-    alert("Sign in successful! Redirecting to home page...");
-  };
+export default function SignInPage() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleGoogleSignIn = async () => {
-    const data = await signIn.social({
-      provider: "google",
-    });
-  };
+  async function onSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    const formData = new FormData(event.currentTarget);
+    try {
+      const { error: signInError } = await signIn.email({
+        email: formData.get("email"),
+        password: formData.get("password"),
+        callbackURL: getCallbackURL(),
+      });
+      if (signInError) throw new Error(signInError.message || "Those details did not match our records.");
+      router.push(getCallbackURL());
+      router.refresh();
+    } catch (submitError) {
+      setError(submitError.message || "We couldn’t sign you in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
+  async function handleGoogleSignIn() {
+    setError("");
+    setBusy(true);
+    try {
+      const result = await signIn.social({ provider: "google", callbackURL: getCallbackURL() });
+      if (result?.error) throw new Error(result.error.message || "Google sign in could not be started.");
+    } catch (signInError) {
+      setError(signInError.message || "Google sign in could not be started.");
+      setBusy(false);
+    }
+  }
 
   return (
-    <div>
-      <Form className="flex w-96 flex-col gap-4" onSubmit={onSubmit}>
-        <TextField
-          isRequired
-          name="email"
-          type="email"
-          validate={(value) => {
-            if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(value)) {
-              return "Please enter a valid email address";
-            }
-
-            return null;
-          }}
-        >
-          <Label>Email</Label>
-          <Input placeholder="john@example.com" />
-          <FieldError />
-        </TextField>
-
-        <TextField
-          isRequired
-          minLength={8}
-          name="password"
-          type="password"
-          validate={(value) => {
-            if (value.length < 8) {
-              return "Password must be at least 8 characters";
-            }
-            if (!/[A-Z]/.test(value)) {
-              return "Password must contain at least one uppercase letter";
-            }
-            if (!/[0-9]/.test(value)) {
-              return "Password must contain at least one number";
-            }
-
-            return null;
-          }}
-        >
-          <Label>Password</Label>
-          <Input placeholder="Enter your password" />
-          <Description>Must be at least 8 characters with 1 uppercase and 1 number</Description>
-          <FieldError />
-        </TextField>
-
-        <div className="flex gap-2">
-          <Button type="submit">
-            <Check />
-            Submit
-          </Button>
-          <Button type="reset" variant="secondary">
-            Reset
-          </Button>
+    <section className="auth-page">
+      <div className="auth-art auth-art-login">
+        <div className="auth-art-copy">
+          <p className="eyebrow">Your next chapter</p>
+          <p className="auth-art-quote">“There is no friend as loyal as a book.”</p>
+          <span>— Ernest Hemingway</span>
         </div>
-      </Form>
-      <p className="my-4 text-center text-sm text-blue-800">
-        Or sign in with
-      </p>
-      <div>
-        <Button onClick={handleGoogleSignIn}>
-          Sign in with Google
-        </Button>
       </div>
-    </div>
+      <div className="auth-panel">
+        <div className="auth-card">
+          <p className="eyebrow">Welcome back</p>
+          <h1>Come on in.</h1>
+          <p className="auth-subtitle">Your next good read is just around the corner.</p>
+          {error && <p className="form-alert" role="alert">{error}</p>}
+          <form className="auth-form" onSubmit={onSubmit}>
+            <label className="form-field">
+              <span>Email address</span>
+              <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+            </label>
+            <label className="form-field">
+              <span>Password</span>
+              <input name="password" type="password" autoComplete="current-password" placeholder="Your password" required />
+            </label>
+            <div className="forgot-note">Forgot your password? Password recovery isn’t available yet.</div>
+            <button className="button button-primary auth-submit" type="submit" disabled={busy}>
+              {busy ? "Signing you in…" : "Log in to BookNook"} <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <div className="auth-divider"><span>or continue with</span></div>
+          <button className="button button-google" type="button" onClick={handleGoogleSignIn} disabled={busy}>
+            <span className="google-g" aria-hidden="true">G</span> Continue with Google
+          </button>
+          <p className="auth-switch">New to BookNook? <Link href="/sign-up">Create an account</Link></p>
+        </div>
+      </div>
+    </section>
   );
 }
