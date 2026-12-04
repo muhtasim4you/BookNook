@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import RequireAuth from "@/components/RequireAuth";
-import { useSession } from "@/lib/auth-client";
 import { returnBorrow, unwrapList, getBorrows } from "@/lib/books-api";
 import { useToast } from "@/components/ToastProvider";
 
 function MyBorrowsContent() {
-  const { data } = useSession();
   const notify = useToast();
   const [borrows, setBorrows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -17,7 +15,7 @@ function MyBorrowsContent() {
 
   const loadBorrows = useCallback(async () => {
     try {
-      const payload = await getBorrows(data?.user?.email || "");
+      const payload = await getBorrows();
       setBorrows(unwrapList(payload, "borrows"));
       setError("");
     } catch (requestError) {
@@ -25,7 +23,7 @@ function MyBorrowsContent() {
     } finally {
       setLoading(false);
     }
-  }, [data?.user?.email]);
+  }, []);
 
   useEffect(() => { loadBorrows(); }, [loadBorrows]);
 

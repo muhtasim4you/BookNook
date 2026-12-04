@@ -20,11 +20,8 @@ function MyBooksContent() {
 
   const loadBooks = useCallback(async () => {
     try {
-      const payload = await getBooks();
-      const email = data?.user?.email?.toLowerCase();
-      setBooks(unwrapList(payload, "books").filter((book) =>
-        (book.userEmail || book.email || "").toLowerCase() === email
-      ));
+      const payload = await getBooks({ mine: true });
+      setBooks(unwrapList(payload, "books"));
       setError("");
     } catch (requestError) {
       setError(requestError.message);
